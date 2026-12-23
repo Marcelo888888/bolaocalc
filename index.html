@@ -437,6 +437,7 @@
         let currentOperadorCaixa = '';   // nome do operador lido do comprovante (opcional)
         let currentOperadorCodigo = '';  // código do operador (ex.: L282530) (opcional)
         let currentTerminal = '';        // terminal/TERM lido do comprovante (opcional)
+        let currentModeloLeitura = '';   // motor que leu a foto; vai na transmissão, não aparece na tela
         let deferredPrompt;
 
         // ===== PWA =====
@@ -779,13 +780,17 @@ Para RESUMO_BOLAO, leia SOMENTE a seção "COM TARIFA DE SERVIÇO". IGNORE tudo 
             }
             const json = await resp.json();
             let texto = json.candidates?.[0]?.content?.parts?.[0]?.text || '';
+            let lido;
             try {
-                return JSON.parse(texto);
+                lido = JSON.parse(texto);
             } catch (e) {
                 const match = texto.match(/\{[\s\S]*\}/);
-                if (match) return JSON.parse(match[0]);
-                throw new Error('JSON inválido: ' + texto.substring(0, 80));
+                if (!match) throw new Error('JSON inválido: ' + texto.substring(0, 80));
+                lido = JSON.parse(match[0]);
             }
+            // modelVersion = quem respondeu de fato (o provedor pode desviar um ID aposentado)
+            if (lido && typeof lido === 'object') lido.modeloLeitura = String(json.modelVersion || model).replace(/^models\//, '');
+            return lido;
         }
 
         function _validateResult(result) {
@@ -1114,6 +1119,7 @@ Para RESUMO_BOLAO, leia SOMENTE a seção "COM TARIFA DE SERVIÇO". IGNORE tudo 
                         currentOperadorCaixa  = (resultado.operadorNome   || '').trim();
                         currentOperadorCodigo = (resultado.operadorCodigo || '').trim();
                         currentTerminal       = (resultado.terminal       || '').trim();
+                        currentModeloLeitura  = resultado.modeloLeitura   || '';
                         const jogos = (resultado.jogos || []).map(j => {
                             const vBolao = Number(j.vBolao);
                             const pctTar = Number(j.pctTar || 0);
@@ -1365,6 +1371,7 @@ Para RESUMO_BOLAO, leia SOMENTE a seção "COM TARIFA DE SERVIÇO". IGNORE tudo 
             currentOperadorCaixa = '';
             currentOperadorCodigo = '';
             currentTerminal = '';
+            currentModeloLeitura = '';
 
             document.getElementById('attemptsText').textContent = 'Tentativa 1 de 3';
             for (let i = 1; i <= 3; i++) {
@@ -1670,6 +1677,7 @@ Para RESUMO_BOLAO, leia SOMENTE a seção "COM TARIFA DE SERVIÇO". IGNORE tudo 
                     operador_caixa: currentOperadorCaixa || null,
                     operador_codigo: currentOperadorCodigo || null,
                     terminal: currentTerminal || null,
+                    modelo_leitura: currentModeloLeitura || null,
                     jogos: currentJogos.map(j => ({
                         modalidade: j.modalidade,
                         concurso: j.concurso || '',
