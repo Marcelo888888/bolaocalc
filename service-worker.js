@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bolaocalc-v43';
+const CACHE_NAME = 'bolaocalc-v44';
 const urlsToCache = [
   '.',
   './index.html',

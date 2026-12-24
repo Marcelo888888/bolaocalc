@@ -270,7 +270,7 @@
 <body>
     <div class="container">
         <div class="header">
-            <h1>🎰 BolãoCalc <span style="font-size:0.4em;color:#8892b0;vertical-align:middle;background:rgba(255,255,255,0.1);padding:3px 8px;border-radius:10px;" id="appVersion">v43</span></h1>
+            <h1>🎰 BolãoCalc <span style="font-size:0.4em;color:#8892b0;vertical-align:middle;background:rgba(255,255,255,0.1);padding:3px 8px;border-radius:10px;" id="appVersion">v44</span></h1>
             <p>Leia o comprovante da Lotérica CAIXA</p>
             <button onclick="abrirConfig()" style="background:none;border:none;color:#8892b0;font-size:1.3em;cursor:pointer;position:absolute;right:20px;top:25px;" title="Configurações">⚙️</button>
         </div>
@@ -835,6 +835,23 @@ Para RESUMO_BOLAO, leia SOMENTE a seção "COM TARIFA DE SERVIÇO". IGNORE tudo 
             } catch (e) { /* storage cheio ou bloqueado: seguir sem cache */ }
         }
 
+        // Motor preferido so vale para a mesma lista OCR_ENGINES em que foi gravado.
+        // Registro antigo (string pura, sem lista) ou de outra versao e ignorado.
+        function _lerMotorPreferido() {
+            const salvo = _lerCache(MOTOR_PREFERIDO);
+            if (!salvo || typeof salvo !== 'object' || typeof salvo.motor !== 'string') return null;
+            if (salvo.lista !== OCR_ENGINES.join(',')) return null;
+            return salvo.motor;
+        }
+
+        function _gravarMotorPreferido(motor) {
+            if (!motor || OCR_ENGINES.includes(motor)) {
+                try { localStorage.removeItem(MOTOR_PREFERIDO); } catch (e) {}
+                return;
+            }
+            _gravarCache(MOTOR_PREFERIDO, { motor, lista: OCR_ENGINES.join(',') });
+        }
+
         // Ordena do mais barato para o mais caro: versao "lite" primeiro, depois a
         // versao mais nova. Modelos preview ficam por ultimo.
         function _ordenarPorCusto(a, b) {
@@ -933,14 +950,14 @@ Para RESUMO_BOLAO, leia SOMENTE a seção "COM TARIFA DE SERVIÇO". IGNORE tudo 
 
             // Motor descoberto numa sessão anterior vem primeiro: evita gastar 404s
             // repetindo a lista fixa que já sabemos estar aposentada.
-            const preferido = _lerCache(MOTOR_PREFERIDO);
+            const preferido = _lerMotorPreferido();
             const fixos = (preferido && !OCR_ENGINES.includes(preferido))
                 ? [preferido].concat(OCR_ENGINES)
                 : OCR_ENGINES.slice();
 
             const pronto = await _rodarCascata(fixos, ctx);
             if (pronto) {
-                if (ctx.motorQueFuncionou) _gravarCache(MOTOR_PREFERIDO, ctx.motorQueFuncionou);
+                if (ctx.motorQueFuncionou) _gravarMotorPreferido(ctx.motorQueFuncionou);
                 return pronto.result;
             }
 
@@ -962,7 +979,7 @@ Para RESUMO_BOLAO, leia SOMENTE a seção "COM TARIFA DE SERVIÇO". IGNORE tudo 
                     console.log('Motores descobertos: ' + novos.join(', '));
                     const pronto2 = await _rodarCascata(novos, ctx);
                     if (pronto2) {
-                        if (ctx.motorQueFuncionou) _gravarCache(MOTOR_PREFERIDO, ctx.motorQueFuncionou);
+                        if (ctx.motorQueFuncionou) _gravarMotorPreferido(ctx.motorQueFuncionou);
                         return pronto2.result;
                     }
                 }
